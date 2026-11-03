@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "hello-rename",
+      "fixture": "fixtures/hello",
+      "prompt": "Rename the function greet to greeting in greeting.py, preserving behavior. Run the relevant test and report what you verified."
+    }
+  ]
+}
