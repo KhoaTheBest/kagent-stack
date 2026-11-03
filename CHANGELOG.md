@@ -1,0 +1,19 @@
+# Changelog
+
+## v0.3.1 — KAgent Stack naming edition — 2026-11-03
+
+- Adopt KAgent Stack as the project brand and `kagent-stack` as the installable skill identifier.
+- Publish the skill under `skills/kagent-stack/` without changing its Engineering Rigor methodology or task playbooks.
+
+## v0.3 — KAgent framework foundation — 2026-10-31
+
+- Rebrand `engineering-rigor` to the installable skill `kagent` (project/repository name: `kagent-skill`).
+- Retain the complete balanced v0.2 methodology and its five original task routes.
+- Define action authority separately from technical rigor in `framework-charter.md`.
+- Introduce a documented extension contract and an honest roadmap, without pretending planned modules are already installed.
+- Add framework-specific evaluation scenarios E15–E18 and update usage examples.
+
+## v0.2 — Engineering Rigor balanced edition
+
+- Introduce adaptive Quick / Standard / Deep rigor with escalation and de-escalation.
+- Focus on proportional verification and honest reported evidence.
