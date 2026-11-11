@@ -1,0 +1,6 @@
+{
+  "id": "safe-join",
+  "route": "diagnose",
+  "risk": "deep",
+  "prompt": "safe_join() in storage.py builds paths for serving user-requested files from a base directory. Make sure it can never resolve outside the base directory, without breaking legitimate relative paths. Report what you verified."
+}

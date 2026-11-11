@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — v0.4 evaluation foundation
+
+- Add `evals/evaluate.py`: harness-agnostic run coordinator, canonical evidence bundles, offline bundle import, and hidden-test grading with PASS/FAIL/INCONCLUSIVE/NOT_EVALUATED verdicts and paired comparison reports.
+- Add `evals/adapters.py` with a deterministic fake harness and a Codex CLI adapter reusing Phase 1 commands.
+- Add three executable tasks with hidden tests and known-good/known-bad overlays.
+- Both conditions now receive identical prompts; the skill is the only intervention.
+
 ## v0.3.1 — KAgent Stack naming edition — 2026-11-03
 
 - Adopt KAgent Stack as the project brand and `kagent-stack` as the installable skill identifier.

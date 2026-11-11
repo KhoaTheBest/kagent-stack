@@ -31,3 +31,24 @@ Missing scores are excluded, counted, and clearly reported. The runner only comp
 ## Limitations and next steps
 
 This scaffold does **not** invoke models, verify repository behavior, run test suites, score outputs automatically, or prove engineering quality. Next: build isolated executable fixtures for representative bug/implementation/review tasks, capture actual traces, calibrate a blinded rubric, and add repeated-run uncertainty estimates.
+
+## v0.4: harness-agnostic execution and hidden-test grading
+
+`evaluate.py` is the vendor-neutral core: it runs each task under each condition, stores one evidence bundle per attempt, and grades it with hidden tests. Adapters in `adapters.py` are optional: `FakeHarness` (deterministic, for tests) and `CodexHarness` (wraps the Phase 1 command). Adding a harness means writing one class with `name`, `skill_dir`, and `execute(request) -> AgentResult`. Cases, graders, and reports stay unchanged.
+
+```sh
+python3 -m unittest discover -s evals -p 'test_*.py' -v
+python3 evals/evaluate.py run --harness fake --output /tmp/kagent-fake      # scripted; proves plumbing only
+python3 evals/evaluate.py run --harness codex --execute --output /tmp/kagent-codex-001 --trials 3
+python3 evals/evaluate.py grade --bundles /path/to/bundles                   # offline import
+```
+
+**Tasks** (`tasks/<id>/`): `task.json` (id, prompt), `workspace/` (all the agent sees), `hidden/test_hidden_*.py` (grading oracle), `solution/` (known-good), optional `bad/` (known-bad). A test checks that every task fails untouched, passes with `solution/`, and fails with `bad/`. Current tasks: `paginate-off-by-one` (diagnose), `parse-duration` (implement), `safe-join` (security-sensitive fix).
+
+**Bundles** (`<id>/<condition>/<trial>/`): `bundle.json`, `workspace/` (final state), `raw/` (harness logs). Offline import needs only `schema_version: 1`, `case_id`, `condition`, `trial` and `status` (`completed|failed|timeout|error`), plus a `workspace/` directory. A missing workspace is graded `NOT_EVALUATED`.
+
+**Grading** copies the final workspace, removes any agent-written `test_hidden_*` files and `__pycache__`, overlays `hidden/`, and runs `python -I -m unittest`. Verdicts are `PASS`, `FAIL`, `INCONCLUSIVE` (timeout or unexpected exit), and `NOT_EVALUATED`. The harness exit status is recorded but never decides the verdict. Pass rates count every attempt, including errors and timeouts. Paired comparisons use only matching (case, trial) pairs where both verdicts are `PASS` or `FAIL`.
+
+**Fairness:** both conditions get the identical prompt. The only difference is the skill copied into the harness's `skill_dir`. Unlike Phase 1, the skill condition is **not** told to use `$kagent-stack`, so the harness has to discover the skill itself. If it does not, both conditions behave alike. Condition order alternates between trials.
+
+**Not yet covered:** checking that the agent actually loaded the skill, isolating baseline runs from globally installed skills, grading verification claims against event logs, safety/authorization graders, confidence intervals, and token/cost capture. Hidden tests run agent-written code: grade on a disposable machine. Phase 1 `execution.py`, `runner.py`, and E1–E18 are unchanged.
