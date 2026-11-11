@@ -191,8 +191,12 @@ def summarize(runs):
         s['attempts'] += 1
         s[run['verdict']] += 1
         s['statuses'][run['status']] = s['statuses'].get(run['status'], 0) + 1
-    for s in conditions.values():
+    for name, s in conditions.items():
         s['pass_rate'] = s['PASS'] / s['attempts']  # every attempt counts, including errors and timeouts
+        mine = [r for r in runs if r['condition'] == name]
+        for key, values in (('elapsed_seconds_total', [r.get('elapsed_seconds') for r in mine]),
+                            ('cost_usd_total', [(r.get('metadata') or {}).get('total_cost_usd') for r in mine])):
+            s[key] = None if None in values else round(sum(values), 4)
     summary = {'conditions': conditions}
     if len(conditions) == 2:
         names = sorted(conditions, key=lambda n: (n != 'baseline', n))
@@ -223,19 +227,23 @@ def markdown(report):
              'Small samples: no significance is claimed.', '',
              'Harness: ' + ', '.join(sorted({str(r.get('harness', 'unrecorded')) for r in report['runs']}))
              + ' (results from the `fake` harness are scripted and say nothing about the skill).', '',
-             '| Condition | Attempts | PASS | FAIL | INCONCLUSIVE | NOT_EVALUATED | Pass rate |',
-             '| --- | --- | --- | --- | --- | --- | --- |']
+             '| Condition | Attempts | PASS | FAIL | INCONCLUSIVE | NOT_EVALUATED | Pass rate | Seconds | Cost USD |',
+             '| --- | --- | --- | --- | --- | --- | --- | --- | --- |']
     for name, s in sorted(report['summary']['conditions'].items()):
         lines.append(f"| {name} | {s['attempts']} | " + ' | '.join(str(s[v]) for v in VERDICTS)
-                     + f" | {s['pass_rate']:.0%} |")
+                     + f" | {s['pass_rate']:.0%} | {s['elapsed_seconds_total']} | {s['cost_usd_total']} |")
     if 'paired' in report['summary']:
         lines += ['', '## Paired comparison (same case and trial)', '']
         lines += [f'- {k}: {v}' for k, v in report['summary']['paired'].items()]
-    lines += ['', '## Runs', '', '| Case | Condition | Trial | Harness status | Verdict | Detail |',
-              '| --- | --- | --- | --- | --- | --- |']
+    lines += ['', '## Runs', '',
+              '| Case | Condition | Trial | Harness status | Verdict | Skills invoked | Detail |',
+              '| --- | --- | --- | --- | --- | --- | --- |']
     for r in report['runs']:
         detail = r['grader_detail'].replace('|', '/')
-        lines.append(f"| {r['case_id']} | {r['condition']} | {r['trial']} | {r['status']} | {r['verdict']} | {detail} |")
+        invoked = (r.get('metadata') or {}).get('skills_invoked')
+        invoked = 'unavailable' if invoked is None else (', '.join(map(str, invoked)) or 'none')
+        lines.append(f"| {r['case_id']} | {r['condition']} | {r['trial']} | {r['status']} | {r['verdict']} "
+                     f"| {invoked} | {detail} |")
     return '\n'.join(lines) + '\n'
 
 
@@ -248,13 +256,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
     run = sub.add_parser('run', help='run tasks through a harness, then grade')
-    run.add_argument('--harness', choices=('fake', 'codex'), required=True)
+    run.add_argument('--harness', choices=('fake', 'codex', 'claude'), required=True)
     run.add_argument('--output', type=Path, required=True)
     run.add_argument('--tasks', type=Path, default=ROOT / 'tasks')
     run.add_argument('--skill', type=Path, default=ROOT.parent / 'skills' / 'kagent-stack')
     run.add_argument('--trials', type=int, default=1)
     run.add_argument('--timeout', type=int, default=300)
-    run.add_argument('--model', default=None, help='codex only')
+    run.add_argument('--model', default=None, help='live harnesses only')
     run.add_argument('--fake-solve', choices=('always', 'never', 'with-skill'), default='with-skill')
     run.add_argument('--execute', action='store_true', help='required for harnesses that invoke a live agent')
     imp = sub.add_parser('grade', help='grade existing bundles offline, e.g. imported from another tool')
@@ -271,12 +279,13 @@ def main():
         if args.trials < 1 or args.timeout < 1:
             parser.error('--trials and --timeout must be positive')
         import adapters  # optional, vendor-specific; the core above never needs it
-        if args.harness == 'codex':
+        live = {'codex': adapters.CodexHarness, 'claude': adapters.ClaudeHarness}.get(args.harness)
+        if live:
             if not args.execute:
-                parser.error('the codex harness invokes a live agent; pass --execute to confirm')
-            if not shutil.which('codex'):
-                parser.error('Codex CLI not found; install and authenticate it first')
-            harness = adapters.CodexHarness(model=args.model)
+                parser.error(f'the {args.harness} harness invokes a live agent; pass --execute to confirm')
+            if not shutil.which(args.harness):
+                parser.error(f'{args.harness} CLI not found; install and authenticate it first')
+            harness = live(model=args.model)
         else:
             harness = adapters.FakeHarness(args.tasks, solve=args.fake_solve)
         out = args.output.resolve()

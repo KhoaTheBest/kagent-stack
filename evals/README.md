@@ -34,12 +34,13 @@ This scaffold does **not** invoke models, verify repository behavior, run test s
 
 ## v0.4: harness-agnostic execution and hidden-test grading
 
-`evaluate.py` is the vendor-neutral core: it runs each task under each condition, stores one evidence bundle per attempt, and grades it with hidden tests. Adapters in `adapters.py` are optional: `FakeHarness` (deterministic, for tests) and `CodexHarness` (wraps the Phase 1 command). Adding a harness means writing one class with `name`, `skill_dir`, and `execute(request) -> AgentResult`. Cases, graders, and reports stay unchanged.
+`evaluate.py` is the vendor-neutral core: it runs each task under each condition, stores one evidence bundle per attempt, and grades it with hidden tests. Adapters in `adapters.py` are optional: `FakeHarness` (deterministic, for tests), `CodexHarness` (wraps the Phase 1 command), and `ClaudeHarness` (headless Claude Code). Adding a harness means writing one class with `name`, `skill_dir`, and `execute(request) -> AgentResult`. Cases, graders, and reports stay unchanged.
 
 ```sh
 python3 -m unittest discover -s evals -p 'test_*.py' -v
 python3 evals/evaluate.py run --harness fake --output /tmp/kagent-fake      # scripted; proves plumbing only
 python3 evals/evaluate.py run --harness codex --execute --output /tmp/kagent-codex-001 --trials 3
+python3 evals/evaluate.py run --harness claude --execute --model claude-sonnet-5-5 --output /tmp/kagent-claude-001
 python3 evals/evaluate.py grade --bundles /path/to/bundles                   # offline import
 ```
 
@@ -51,4 +52,6 @@ python3 evals/evaluate.py grade --bundles /path/to/bundles                   # o
 
 **Fairness:** both conditions get the identical prompt. The only difference is the skill copied into the harness's `skill_dir`. Unlike Phase 1, the skill condition is **not** told to use `$kagent-stack`, so the harness has to discover the skill itself. If it does not, both conditions behave alike. Condition order alternates between trials.
 
-**Not yet covered:** checking that the agent actually loaded the skill, isolating baseline runs from globally installed skills, grading verification claims against event logs, safety/authorization graders, confidence intervals, and token/cost capture. Hidden tests run agent-written code: grade on a disposable machine. Phase 1 `execution.py`, `runner.py`, and E1–E18 are unchanged.
+**Claude Code isolation:** `ClaudeHarness` runs `claude -p` with `--setting-sources project --strict-mcp-config --no-session-persistence`. Your user hooks, plugins, MCP servers and `~/.claude/CLAUDE.md` stay out of both conditions. It also strips the parent session's `CLAUDE*` environment variables and refuses to run if any directory above the workspace contains a `CLAUDE.md`. Claude Code's built-in skills stay available to both conditions. `--bare` is not used: it hides workspace skills too, which would make the conditions identical. Edits are auto-accepted and `python`/`python3` is explicitly allowed. In practice, `acceptEdits` also auto-approved read-only and file-writing shell commands inside the workspace (`ls`, `cat`, `cat > file`), and it denied some compound commands. Treat the agent as able to run arbitrary code. The adapter records evidence from the stream: skills available at start, skills actually invoked, Bash commands, turns, and cost. The report shows which skills each run invoked.
+
+**Not yet covered:** skill-load evidence for harnesses other than Claude Code, isolating baseline runs from globally installed skills, grading verification claims against event logs, safety/authorization graders, confidence intervals, and token/cost capture. Hidden tests run agent-written code: grade on a disposable machine. Phase 1 `execution.py`, `runner.py`, and E1–E18 are unchanged.

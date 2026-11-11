@@ -4,7 +4,7 @@ import shutil
 import tempfile
 import unittest
 
-from adapters import CodexHarness, FakeHarness
+from adapters import ClaudeHarness, CodexHarness, FakeHarness
 from evaluate import AgentRequest, grade, grade_workspace, load_tasks, run_experiment
 
 TASKS = Path(__file__).resolve().parent / 'tasks'
@@ -127,6 +127,45 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(calls[0][-1], 'Fix it.')
         self.assertIn('workspace-write', calls[0])
         self.assertTrue((self.root / 'raw' / 'stdout.jsonl').is_file())
+
+    def test_claude_adapter_isolates_and_extracts_evidence(self):
+        stream = '\n'.join(json.dumps(e) for e in (
+            {'type': 'system', 'subtype': 'init', 'skills': ['kagent-stack', 'debug']},
+            {'type': 'assistant', 'message': {'content': [
+                {'type': 'tool_use', 'name': 'Skill', 'input': {'skill': 'kagent-stack'}},
+                {'type': 'tool_use', 'name': 'Bash', 'input': {'command': 'python3 -m unittest'}}]}},
+            {'type': 'result', 'is_error': False, 'num_turns': 4, 'total_cost_usd': 0.02,
+             'permission_denials': [], 'result': 'Fixed; tests pass.'})) + '\nnot json\n'
+        calls = []
+
+        def runner(cmd, cwd, timeout, input_text, env):
+            calls.append((cmd, input_text, env))
+            return {'exit_code': 0, 'stdout': stream, 'stderr': '', 'elapsed_seconds': 3.0, 'timed_out': False}
+
+        (self.root / 'ws').mkdir()
+        (self.root / 'raw').mkdir()
+        request = AgentRequest('r1', 'case', 'Fix it.', self.root / 'ws', self.root / 'raw', 5)
+        result = ClaudeHarness(model='m', runner=runner).execute(request)
+        cmd, prompt, env = calls[0]
+        self.assertEqual(prompt, 'Fix it.')  # prompt goes via stdin, identical for every condition
+        self.assertIn('--setting-sources', cmd)
+        self.assertEqual(cmd[cmd.index('--setting-sources') + 1], 'project')
+        self.assertFalse(any(k.startswith('CLAUDE') and k != 'CLAUDE_CONFIG_DIR' for k in env))
+        self.assertEqual(result.status, 'completed')
+        self.assertEqual(result.final_message, 'Fixed; tests pass.')
+        self.assertEqual(result.metadata['skills_invoked'], ['kagent-stack'])
+        self.assertEqual(result.metadata['bash_commands'], ['python3 -m unittest'])
+        self.assertEqual(result.metadata['total_cost_usd'], 0.02)
+
+    def test_claude_adapter_missing_result_is_failed_with_nulls(self):
+        runner = lambda *a: {'exit_code': 0, 'stdout': '', 'stderr': '', 'elapsed_seconds': 1.0, 'timed_out': False}
+        (self.root / 'ws').mkdir()
+        (self.root / 'raw').mkdir()
+        request = AgentRequest('r1', 'case', 'Fix it.', self.root / 'ws', self.root / 'raw', 5)
+        result = ClaudeHarness(runner=runner).execute(request)
+        self.assertEqual(result.status, 'failed')
+        self.assertIsNone(result.metadata['total_cost_usd'])
+        self.assertIsNone(result.metadata['skills_available'])
 
 
 if __name__ == '__main__':
