@@ -7,6 +7,8 @@
 - Add three executable tasks with hidden tests and known-good/known-bad overlays.
 - Both conditions now receive identical prompts; the skill is the only intervention.
 - Add a Claude Code adapter (isolated headless `claude -p`) that records skills available and invoked, commands, turns, and cost.
+- Add `install.py`: one canonical skill installed for Claude Code (`.claude/skills`) and `.agents/skills` harnesses (Codex, omp) at user or project scope, with validation (`--check`) and a Claude Code discovery smoke test (`--smoke`).
+- Add an `isolation` eval check that flags baseline runs that can see the treatment skill.
 - Add explicit vs discovery skill invocation, behavior checks (scope, verification claim), and three judgment tasks (misleading premise, false premise, scope trap).
 
 ## v0.3.1 — KAgent Stack naming edition — 2026-11-03

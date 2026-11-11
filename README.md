@@ -25,7 +25,24 @@ The agent chooses **Quick**, **Standard**, or **Deep** engineering rigor based o
 
 ## Usage
 
-Install the `skills/kagent-stack/` directory using the skill installation instructions for your host. Package the installable skill as `skill.zip` where the host supports ZIP uploads. Exact slash-command syntax varies by tool; when in doubt, explicitly prompt **“Use KAgent Stack to…”**.
+There is one canonical skill, `skills/kagent-stack/`. `install.py` places it where each harness looks:
+
+| `--agent` | User scope | Project scope | Harnesses |
+| --- | --- | --- | --- |
+| `claude-code` | `~/.claude/skills/` | `.claude/skills/` | Claude Code |
+| `agents` | `~/.agents/skills/` | `.agents/skills/` | Codex, omp, and others reading `.agents` |
+
+```sh
+git clone https://github.com/KhoaTheBest/kagent-stack.git ~/kagent-stack   # private: needs GitHub auth
+python3 ~/kagent-stack/install.py --agent all --scope user                    # symlinks; `git pull` updates
+python3 ~/kagent-stack/install.py --agent claude-code --scope project --project-dir .   # copies, to commit
+python3 ~/kagent-stack/install.py --check --agent all --scope user            # validate installs
+python3 ~/kagent-stack/install.py --smoke --scope user                        # one Haiku call: is it discovered?
+```
+
+The installer never replaces a directory that is not a KAgent Stack install. `--force` replaces an existing KAgent Stack install. `--smoke` reads Claude Code's own startup skill list rather than asking the model. For ZIP-upload hosts, package `skills/kagent-stack/` as `skill.zip`. Invoke the skill with `/kagent-stack` in Claude Code, `$kagent-stack` in Codex, or explicitly prompt **“Use KAgent Stack to…”**.
+
+**Evaluation caveat:** a user-scope install under `~/.agents/skills` is visible to Codex and omp baseline runs too. The eval's `isolation` check flags baseline runs that can see the skill. Claude Code eval runs use project-only settings, which hide user-scope skills.
 
 ```text
 Use KAgent Stack to investigate why the canvas scroll drifts every 750 ms.
@@ -72,4 +89,4 @@ KAgent Stack is an original synthesis, not an official project or affiliation of
 
 ## Verification status
 
-Package format and references can be validated mechanically. Agent behavior and effectiveness on live engineering tasks require actual evaluations; no performance improvements are claimed yet.
+Package format and references are validated by `test_install.py` (`python3 -m unittest test_install`). Agent behavior and effectiveness on live engineering tasks require actual evaluations; no performance improvements are claimed yet.

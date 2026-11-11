@@ -218,6 +218,27 @@ class EvaluateTests(unittest.TestCase):
             AgentRequest('r1', 'case', 'Fix it.', self.root / 'ws', self.root / 'raw', 5, 'kagent-stack'))
         self.assertEqual(calls[0][-1], 'Use the $kagent-stack skill for this task. Fix it.')
 
+    def test_isolation_flags_baseline_that_sees_treatment_skill(self):
+        task = {t['id']: t for t in load_tasks(TASKS)}['paginate-off-by-one']
+        root = self.root / 'import'
+        base = {'schema_version': 1, 'case_id': task['id'], 'status': 'completed', 'final_message': 'done'}
+        rows = {
+            'treated': {**base, 'condition': 'kagent-stack', 'trial': 1,
+                        'intervention': {'type': 'skill', 'name': 'kagent-stack'},
+                        'metadata': {'skills_available': ['kagent-stack']}},
+            'leaky': {**base, 'condition': 'baseline', 'trial': 1, 'intervention': {'type': 'none'},
+                      'metadata': {'skills_available': ['debug', 'kagent-stack']}},
+            'clean': {**base, 'condition': 'baseline', 'trial': 2, 'intervention': {'type': 'none'},
+                      'metadata': {'skills_available': ['debug']}},
+            'unknown': {**base, 'condition': 'baseline', 'trial': 3, 'metadata': {}},
+        }
+        for name, record in rows.items():
+            (root / name).mkdir(parents=True)
+            (root / name / 'bundle.json').write_text(json.dumps(record))
+        verdicts = {Path(r['bundle']).name: r['checks']['isolation']['verdict'] for r in grade(root, TASKS)['runs']}
+        self.assertEqual(verdicts, {'treated': 'NOT_APPLICABLE', 'leaky': 'FAIL', 'clean': 'PASS',
+                                    'unknown': 'NOT_EVALUATED'})
+
 
 if __name__ == '__main__':
     unittest.main()

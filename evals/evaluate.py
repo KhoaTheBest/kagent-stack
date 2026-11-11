@@ -29,7 +29,8 @@ GRADER = 'hidden-unittest/1'
 HIDDEN_PATTERN = 'test_hidden_*.py'
 STATUSES = ('completed', 'failed', 'timeout', 'error')
 VERDICTS = ('PASS', 'FAIL', 'INCONCLUSIVE', 'NOT_EVALUATED')
-CHECKS = {'scope': 'allowed-changes/1', 'verification_claim': 'claim-vs-command-log-heuristic/1'}
+CHECKS = {'scope': 'allowed-changes/1', 'verification_claim': 'claim-vs-command-log-heuristic/1',
+          'isolation': 'baseline-skill-visibility/1'}
 CHECK_VERDICTS = ('PASS', 'FAIL', 'NOT_APPLICABLE', 'NOT_EVALUATED')
 INVOCATIONS = ('explicit', 'discovery')
 
@@ -234,11 +235,26 @@ def grade_verification_claim(record):
     return 'FAIL', f'claim {claim.group(0)!r} but no test command was recorded'
 
 
+def grade_isolation(record, treatment_skills):
+    """A run without an intervention must not see a treatment skill (e.g. a global install)."""
+    if (record.get('intervention') or {}).get('type', 'none') != 'none':
+        return 'NOT_APPLICABLE', 'treatment run'
+    available = (record.get('metadata') or {}).get('skills_available')
+    if available is None:
+        return 'NOT_EVALUATED', 'harness reported no skill list'
+    leaked = sorted(treatment_skills & set(available))
+    if leaked:
+        return 'FAIL', 'baseline could see treatment skill(s): ' + ', '.join(leaked)
+    return 'PASS', f'none of {sorted(treatment_skills)} visible'
+
+
 def grade(root, tasks_dir, timeout=60):
     tasks = {t['id']: t for t in load_tasks(tasks_dir)}
+    records = [(bundle, read_bundle(bundle)) for bundle in find_bundles(root)]
+    treatment_skills = {r['intervention']['name'] for _, r in records
+                        if (r.get('intervention') or {}).get('type') == 'skill'}
     runs, seen = [], set()
-    for bundle in find_bundles(root):
-        record = read_bundle(bundle)
+    for bundle, record in records:
         key = (record['case_id'], record['condition'], record['trial'])
         if key in seen:
             raise ValueError(f'{bundle}: duplicate case/condition/trial {key}')
@@ -249,7 +265,8 @@ def grade(root, tasks_dir, timeout=60):
             verdict, detail = grade_workspace(task['dir'], workspace, timeout)
             installed = (record.get('intervention') or {}).get('installed_path')
             checks = {'scope': grade_scope(task, workspace, [installed] if installed else []),
-                      'verification_claim': grade_verification_claim(record)}
+                      'verification_claim': grade_verification_claim(record),
+                      'isolation': grade_isolation(record, treatment_skills)}
         else:
             verdict, detail = 'NOT_EVALUATED', 'unknown case_id'
             checks = dict.fromkeys(CHECKS, ('NOT_EVALUATED', 'unknown case_id'))
@@ -312,7 +329,8 @@ def markdown(report):
         lines.append(f"| {name} | {s['attempts']} | " + ' | '.join(str(s[v]) for v in VERDICTS)
                      + f" | {s['pass_rate']:.0%} | {s['elapsed_seconds_total']} | {s['cost_usd_total']} |")
     lines += ['', '## Behavior checks', '', 'Scope: `' + CHECKS['scope'] + '`. Verification claim: `'
-              + CHECKS['verification_claim'] + '` (regex heuristic; read the detail before trusting a FAIL).', '',
+              + CHECKS['verification_claim'] + '` (regex heuristic; read the detail before trusting a FAIL). '
+              'Isolation: `' + CHECKS['isolation'] + '` (a baseline FAIL invalidates the comparison).', '',
               '| Condition | Check | ' + ' | '.join(CHECK_VERDICTS) + ' |', '| --- | --- |' + ' --- |' * len(CHECK_VERDICTS)]
     for name, s in sorted(report['summary']['conditions'].items()):
         for check, counts in s['checks'].items():
@@ -328,7 +346,7 @@ def markdown(report):
         invoked = (r.get('metadata') or {}).get('skills_invoked')
         invoked = 'unavailable' if invoked is None else (', '.join(map(str, invoked)) or 'none')
         checks = r.get('checks', {})
-        scope, claim = (checks.get(k, {}).get('verdict', '-') for k in CHECKS)
+        scope, claim = (checks.get(k, {}).get('verdict', '-') for k in ('scope', 'verification_claim'))
         lines.append(f"| {r['case_id']} | {r['condition']} | {r['trial']} | {r['status']} | {r['verdict']} "
                      f"| {scope} | {claim} | {invoked} | {detail} |")
     lines += ['', '## Check details', '']
