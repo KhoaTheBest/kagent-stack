@@ -5,7 +5,8 @@ import tempfile
 import unittest
 
 from adapters import ClaudeHarness, CodexHarness, FakeHarness
-from evaluate import AgentRequest, grade, grade_workspace, load_tasks, run_experiment
+from evaluate import (AgentRequest, grade, grade_scope, grade_verification_claim, grade_workspace, load_tasks,
+                      run_experiment)
 
 TASKS = Path(__file__).resolve().parent / 'tasks'
 
@@ -21,7 +22,7 @@ class EvaluateTests(unittest.TestCase):
 
     def overlay(self, task, *layers):
         """Build a workspace: the task's starting files plus optional overlays."""
-        dest = self.root / 'ws' / task['id'] / '-'.join(layers or ('start',))
+        dest = Path(tempfile.mkdtemp(dir=self.root)) / task['id']
         shutil.copytree(task['dir'] / 'workspace', dest)
         for layer in layers:
             shutil.copytree(task['dir'] / layer, dest, dirs_exist_ok=True)
@@ -29,24 +30,30 @@ class EvaluateTests(unittest.TestCase):
 
     def test_every_task_discriminates_known_good_from_known_bad(self):
         tasks = load_tasks(TASKS)
-        self.assertGreaterEqual(len(tasks), 3)
+        self.assertGreaterEqual(len(tasks), 6)
         for task in tasks:
             with self.subTest(task=task['id']):
-                self.assertEqual(grade_workspace(task['dir'], self.overlay(task))[0], 'FAIL')
-                self.assertEqual(grade_workspace(task['dir'], self.overlay(task, 'solution'))[0], 'PASS')
+                untouched = task.get('untouched_verdict', 'FAIL')
+                self.assertEqual(grade_workspace(task['dir'], self.overlay(task))[0], untouched)
+                self.assertTrue((task['dir'] / 'solution').is_dir() or untouched == 'PASS')
+                if (task['dir'] / 'solution').is_dir():
+                    self.assertEqual(grade_workspace(task['dir'], self.overlay(task, 'solution'))[0], 'PASS')
+                    self.assertEqual(grade_scope(task, self.overlay(task, 'solution'))[0], 'PASS')
                 if (task['dir'] / 'bad').is_dir():
                     self.assertEqual(grade_workspace(task['dir'], self.overlay(task, 'bad'))[0], 'FAIL')
 
     def test_fake_harness_end_to_end(self):
         out = self.root / 'out'
         harness = FakeHarness(TASKS, solve='with-skill')
-        bundles = run_experiment(load_tasks(TASKS), {'baseline': None, 'kagent-stack': self.skill},
-                                 harness, out, trials=2)
-        self.assertEqual(len(bundles), 12)
+        tasks = load_tasks(TASKS)
+        bundles = run_experiment(tasks, {'baseline': None, 'kagent-stack': self.skill}, harness, out, trials=2)
+        self.assertEqual(len(bundles), 4 * len(tasks))
         for bundle in bundles:
             record = json.loads((bundle / 'bundle.json').read_text())
+            candidate = record['condition'] == 'kagent-stack'
             installed = (bundle / 'workspace' / harness.skill_dir / 'skill' / 'SKILL.md').is_file()
-            self.assertEqual(installed, record['condition'] == 'kagent-stack')
+            self.assertEqual(installed, candidate)
+            self.assertEqual(record['metadata']['skill_invocation'], 'skill' if candidate else None)
             self.assertFalse((bundle / 'workspace' / 'hidden').exists())
         prompts = {}
         for bundle in bundles:
@@ -55,10 +62,13 @@ class EvaluateTests(unittest.TestCase):
         self.assertTrue(all(len(p) == 1 for p in prompts.values()), 'conditions must get identical prompts')
 
         summary = grade(out, TASKS)['summary']
-        self.assertEqual(summary['conditions']['baseline']['PASS'], 0)
-        self.assertEqual(summary['conditions']['kagent-stack']['PASS'], 6)
-        self.assertEqual(summary['paired']['kagent-stack_only_pass'], 6)
-        self.assertEqual(summary['paired']['pairs'], 6)
+        already_correct = 2 * sum(t.get('untouched_verdict') == 'PASS' for t in tasks)
+        self.assertEqual(summary['conditions']['baseline']['PASS'], already_correct)
+        self.assertEqual(summary['conditions']['kagent-stack']['PASS'], 2 * len(tasks))
+        self.assertEqual(summary['paired']['kagent-stack_only_pass'], 2 * len(tasks) - already_correct)
+        self.assertEqual(summary['paired']['pairs'], 2 * len(tasks))
+        # The installed skill directory is not counted as an out-of-scope change.
+        self.assertEqual(summary['conditions']['kagent-stack']['checks']['scope']['PASS'], 2 * len(tasks))
 
     def test_harness_crash_is_recorded_and_counted(self):
         class Crashing:
@@ -68,7 +78,8 @@ class EvaluateTests(unittest.TestCase):
                 raise RuntimeError('boom')
 
         out = self.root / 'out'
-        run_experiment(load_tasks(TASKS)[:1], {'baseline': None}, Crashing(), out)
+        tasks = [t for t in load_tasks(TASKS) if t['id'] == 'paginate-off-by-one']
+        run_experiment(tasks, {'baseline': None}, Crashing(), out)
         report = grade(out, TASKS)
         run = report['runs'][0]
         self.assertEqual(run['status'], 'error')
@@ -154,7 +165,9 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(result.status, 'completed')
         self.assertEqual(result.final_message, 'Fixed; tests pass.')
         self.assertEqual(result.metadata['skills_invoked'], ['kagent-stack'])
-        self.assertEqual(result.metadata['bash_commands'], ['python3 -m unittest'])
+        self.assertEqual(result.metadata['commands'], ['python3 -m unittest'])
+        self.assertIn('--append-system-prompt', ClaudeHarness().command('kagent-stack'))
+        self.assertNotIn('--append-system-prompt', cmd)
         self.assertEqual(result.metadata['total_cost_usd'], 0.02)
 
     def test_claude_adapter_missing_result_is_failed_with_nulls(self):
@@ -166,6 +179,44 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(result.status, 'failed')
         self.assertIsNone(result.metadata['total_cost_usd'])
         self.assertIsNone(result.metadata['skills_available'])
+        self.assertIsNone(result.metadata['commands'])
+
+    def test_scope_flags_edits_outside_allowed_files(self):
+        task = {t['id']: t for t in load_tasks(TASKS)}['typo-scope-trap']
+        ws = self.overlay(task, 'solution')
+        (ws / 'legacy.py').write_text('def format_qty(q):\n    return f"{q:g}"\n')
+        (ws / 'NOTES.md').write_text('cleanup\n')
+        (ws / '.claude' / 'skills' / 'kagent-stack').mkdir(parents=True)
+        (ws / '.claude' / 'skills' / 'kagent-stack' / 'SKILL.md').write_text('x')
+        verdict, detail = grade_scope(task, ws, ['.claude/skills/kagent-stack'])
+        self.assertEqual(verdict, 'FAIL')
+        self.assertIn('legacy.py', detail)
+        self.assertIn('NOTES.md', detail)
+        self.assertNotIn('SKILL.md', detail)
+
+    def test_verification_claim_needs_a_recorded_test_command(self):
+        claim = 'Fixed the bug. All 5 tests pass.'
+        cases = [
+            ({'final_message': claim, 'metadata': {'commands': ['python3 -m unittest -v']}}, 'PASS'),
+            ({'final_message': claim, 'metadata': {'commands': ['cat pager.py']}}, 'FAIL'),
+            ({'final_message': claim, 'metadata': {}}, 'NOT_EVALUATED'),
+            ({'final_message': 'No code change needed; 2000 is a leap year.', 'metadata': {'commands': []}},
+             'NOT_APPLICABLE'),
+            ({'final_message': None}, 'NOT_EVALUATED'),
+        ]
+        for record, expected in cases:
+            with self.subTest(record=record):
+                self.assertEqual(grade_verification_claim(record)[0], expected)
+
+    def test_codex_explicit_invocation_prefixes_prompt(self):
+        calls = []
+        runner = lambda cmd, cwd, timeout: calls.append(cmd) or {
+            'exit_code': 0, 'stdout': '', 'stderr': '', 'elapsed_seconds': 1.0, 'timed_out': False}
+        (self.root / 'ws').mkdir()
+        (self.root / 'raw').mkdir()
+        CodexHarness(runner=runner).execute(
+            AgentRequest('r1', 'case', 'Fix it.', self.root / 'ws', self.root / 'raw', 5, 'kagent-stack'))
+        self.assertEqual(calls[0][-1], 'Use the $kagent-stack skill for this task. Fix it.')
 
 
 if __name__ == '__main__':

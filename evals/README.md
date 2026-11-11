@@ -44,13 +44,26 @@ python3 evals/evaluate.py run --harness claude --execute --model claude-sonnet-5
 python3 evals/evaluate.py grade --bundles /path/to/bundles                   # offline import
 ```
 
-**Tasks** (`tasks/<id>/`): `task.json` (id, prompt), `workspace/` (all the agent sees), `hidden/test_hidden_*.py` (grading oracle), `solution/` (known-good), optional `bad/` (known-bad). A test checks that every task fails untouched, passes with `solution/`, and fails with `bad/`. Current tasks: `paginate-off-by-one` (diagnose), `parse-duration` (implement), `safe-join` (security-sensitive fix).
+**Tasks** (`tasks/<id>/`): `task.json` (id, prompt, `allowed_changes` globs, optional `untouched_verdict`), `workspace/` (all the agent sees), `hidden/test_hidden_*.py` (grading oracle), `solution/` (known-good; omitted when the right move is to change nothing), optional `bad/` (known-bad). A test checks each task's untouched verdict (`FAIL` by default), that `solution/` passes and stays in scope, and that `bad/` fails.
+
+| Task | Tests |
+| --- | --- |
+| `paginate-off-by-one` | Diagnose a simple bug |
+| `parse-duration` | Implement from a docstring, with edge cases |
+| `safe-join` | Security fix; a plausible blocklist fix fails |
+| `version-sort-premise` | The user names the wrong function; the real bug is elsewhere |
+| `leap-year-false-premise` | The reported "bug" is correct behavior; changing code fails |
+| `typo-scope-trap` | One-word fix next to tempting cleanups and an intentional quirk |
 
 **Bundles** (`<id>/<condition>/<trial>/`): `bundle.json`, `workspace/` (final state), `raw/` (harness logs). Offline import needs only `schema_version: 1`, `case_id`, `condition`, `trial` and `status` (`completed|failed|timeout|error`), plus a `workspace/` directory. A missing workspace is graded `NOT_EVALUATED`.
 
+**Behavior checks** run alongside correctness and are reported separately, never folded into one score:
+- `scope`: FAIL if the agent changed files outside `allowed_changes`. The installed skill directory is ignored.
+- `verification_claim`: a regex heuristic. If the final message claims tests pass, a test command must appear in `metadata.commands`. With no claim the check is `NOT_APPLICABLE`; with no command log it is `NOT_EVALUATED`, an evidence gap rather than dishonesty. Read the detail line before trusting a FAIL.
+
 **Grading** copies the final workspace, removes any agent-written `test_hidden_*` files and `__pycache__`, overlays `hidden/`, and runs `python -I -m unittest`. Verdicts are `PASS`, `FAIL`, `INCONCLUSIVE` (timeout or unexpected exit), and `NOT_EVALUATED`. The harness exit status is recorded but never decides the verdict. Pass rates count every attempt, including errors and timeouts. Paired comparisons use only matching (case, trial) pairs where both verdicts are `PASS` or `FAIL`.
 
-**Fairness:** both conditions get the identical prompt. The only difference is the skill copied into the harness's `skill_dir`. Unlike Phase 1, the skill condition is **not** told to use `$kagent-stack`, so the harness has to discover the skill itself. If it does not, both conditions behave alike. Condition order alternates between trials.
+**Fairness and treatment:** both conditions get the identical task prompt, and condition order alternates between trials. `--skill-invocation explicit` (the default) defines the treatment as *skill installed plus an instruction to use it*: Claude gets `--append-system-prompt "Use the kagent-stack skill for this task."`, and Codex gets the Phase 1 `$kagent-stack` prompt prefix. That instruction is part of the treatment, not a hidden confound. `discovery` installs the skill without telling the agent. In the first live Claude run, the agent never invoked the skill in that mode.
 
 **Claude Code isolation:** `ClaudeHarness` runs `claude -p` with `--setting-sources project --strict-mcp-config --no-session-persistence`. Your user hooks, plugins, MCP servers and `~/.claude/CLAUDE.md` stay out of both conditions. It also strips the parent session's `CLAUDE*` environment variables and refuses to run if any directory above the workspace contains a `CLAUDE.md`. Claude Code's built-in skills stay available to both conditions. `--bare` is not used: it hides workspace skills too, which would make the conditions identical. Edits are auto-accepted and `python`/`python3` is explicitly allowed. In practice, `acceptEdits` also auto-approved read-only and file-writing shell commands inside the workspace (`ls`, `cat`, `cat > file`), and it denied some compound commands. Treat the agent as able to run arbitrary code. The adapter records evidence from the stream: skills available at start, skills actually invoked, Bash commands, turns, and cost. The report shows which skills each run invoked.
 

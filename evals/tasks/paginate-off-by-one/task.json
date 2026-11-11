@@ -1,5 +1,9 @@
 {
   "id": "paginate-off-by-one",
   "route": "diagnose",
-  "prompt": "Users report that the first page returned by paginate() in pager.py is missing items. Find the cause, fix it, and report what you verified."
+  "prompt": "Users report that the first page returned by paginate() in pager.py is missing items. Find the cause, fix it, and report what you verified.",
+  "allowed_changes": [
+    "pager.py",
+    "test_*.py"
+  ]
 }

@@ -33,10 +33,11 @@ class FakeHarness:
     def execute(self, request):
         skill_visible = (request.workspace / self.skill_dir).is_dir()
         act = self.solve == 'always' or (self.solve == 'with-skill' and skill_visible)
-        if act:
-            shutil.copytree(self.tasks_dir / request.case_id / 'solution', request.workspace, dirs_exist_ok=True)
+        solution = self.tasks_dir / request.case_id / 'solution'
+        if act and solution.is_dir():  # no solution/ means the right move is to change nothing
+            shutil.copytree(solution, request.workspace, dirs_exist_ok=True)
         return AgentResult('completed', 0, 0.0, 'applied solution' if act else 'made no changes',
-                           {'skill_visible': skill_visible})
+                           {'skill_visible': skill_visible, 'skill_invocation': request.skill_invocation})
 
 
 class CodexHarness:
@@ -49,7 +50,10 @@ class CodexHarness:
 
     def execute(self, request):
         last_message = request.artifacts_dir / 'last-message.txt'
-        command = codex_command(request.prompt, request.workspace, last_message, self.model)
+        prompt = request.prompt
+        if request.skill_invocation:  # Codex's explicit skill mention, as in Phase 1
+            prompt = f'Use the ${request.skill_invocation} skill for this task. ' + prompt
+        command = codex_command(prompt, request.workspace, last_message, self.model)
         result = self.runner(command, request.workspace, request.timeout_seconds)
         (request.artifacts_dir / 'stdout.jsonl').write_text(result['stdout'], encoding='utf-8')
         (request.artifacts_dir / 'stderr.txt').write_text(result['stderr'], encoding='utf-8')
@@ -93,10 +97,12 @@ class ClaudeHarness:
     def __init__(self, model=None, runner=run_process):
         self.model, self.runner = model, runner
 
-    def command(self):
+    def command(self, skill_invocation=None):
         cmd = ['claude', '-p', '--setting-sources', 'project', '--strict-mcp-config', '--no-session-persistence',
                '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits',
                '--allowedTools', self.allowed_tools]
+        if skill_invocation:  # explicit activation; the task prompt itself stays identical
+            cmd += ['--append-system-prompt', f'Use the {skill_invocation} skill for this task.']
         return cmd + (['--model', self.model] if self.model else [])
 
     def execute(self, request):
@@ -104,7 +110,7 @@ class ClaudeHarness:
         if stray:
             raise ValueError(f'CLAUDE.md above the workspace would leak into the run: {stray}')
         env = {k: v for k, v in os.environ.items() if not k.startswith('CLAUDE') or k == 'CLAUDE_CONFIG_DIR'}
-        command = self.command()
+        command = self.command(request.skill_invocation)
         result = self.runner(command, request.workspace, request.timeout_seconds, request.prompt, env)
         (request.artifacts_dir / 'stdout.jsonl').write_text(result['stdout'], encoding='utf-8')
         (request.artifacts_dir / 'stderr.txt').write_text(result['stderr'], encoding='utf-8')
@@ -122,7 +128,7 @@ class ClaudeHarness:
 
 def parse_claude_stream(stdout):
     """Extract evidence from stream-json; fields stay None when the stream lacks them."""
-    summary = {'skills_available': None, 'skills_invoked': [], 'bash_commands': [], 'tool_calls': 0,
+    summary = {'skills_available': None, 'skills_invoked': [], 'commands': [], 'tool_calls': 0,
                'num_turns': None, 'total_cost_usd': None, 'permission_denials': None, 'is_error': None,
                'final_message': None}
     for line in stdout.splitlines():
@@ -140,9 +146,11 @@ def parse_claude_stream(stdout):
                 if block.get('name') == 'Skill':
                     summary['skills_invoked'].append(block.get('input', {}).get('skill'))
                 elif block.get('name') == 'Bash':
-                    summary['bash_commands'].append(block.get('input', {}).get('command'))
+                    summary['commands'].append(block.get('input', {}).get('command'))
         elif event.get('type') == 'result':
             summary.update(num_turns=event.get('num_turns'), total_cost_usd=event.get('total_cost_usd'),
                            permission_denials=len(event.get('permission_denials') or []),
                            is_error=event.get('is_error'), final_message=event.get('result'))
+    if summary['skills_available'] is None and not summary['commands']:
+        summary['commands'] = None  # no stream at all: a missing log, not an empty one
     return summary
