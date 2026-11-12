@@ -7,6 +7,15 @@
     "url": "https://github.com/KhoaTheBest"
   },
   "repository": "https://github.com/KhoaTheBest/kagent-stack",
-  "keywords": ["engineering", "guardrails", "authorization", "verification", "skills"],
-  "skills": ["./skills/kagent-stack"]
+  "license": "MIT",
+  "keywords": [
+    "engineering",
+    "guardrails",
+    "authorization",
+    "verification",
+    "skills"
+  ],
+  "skills": [
+    "./skills/kagent-stack"
+  ]
 }
