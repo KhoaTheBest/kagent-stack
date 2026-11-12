@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -20,6 +21,15 @@ class InstallTests(unittest.TestCase):
 
     def test_canonical_skill_is_valid(self):
         self.assertEqual(validate(SKILL), [])
+
+    def test_plugin_manifests_point_at_the_canonical_skill(self):
+        root = SKILL.parent.parent
+        plugin = json.loads((root / '.claude-plugin' / 'plugin.json').read_text())
+        market = json.loads((root / '.claude-plugin' / 'marketplace.json').read_text())
+        self.assertEqual([(root / p).resolve() for p in plugin['skills']], [SKILL.resolve()])
+        self.assertEqual([p['name'] for p in market['plugins']], [plugin['name']])
+        self.assertEqual((root / market['plugins'][0]['source']).resolve(), root.resolve())
+        self.assertRegex(plugin['version'], r'^\d+\.\d+\.\d+$')
 
     def test_validator_catches_broken_skills(self):
         skill = self.skill_copy()

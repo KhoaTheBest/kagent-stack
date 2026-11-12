@@ -21,9 +21,45 @@ One core skill with three hard rules, plus an optional methodology reference:
 
 **Why lean:** in live Claude Code ablations on Haiku, models already followed most of the methodology unprompted. The one place the skill changed behavior was asking before an unrequested irreversible data deletion. There, the three rules alone asked first 10/10 times. The ~1,500-word skill asked 2/5 times, or 4/5 once the rules were moved to its top, and the baseline 1/10. The rules alone added about 11% cost against 42% for the full skill. See `evals/README.md`; samples are small and Haiku-only.
 
-## Usage
+## Installation
 
-There is one canonical skill, `skills/kagent-stack/`. `install.py` places it where each harness looks:
+Pick one method per agent. Installing the skill two ways makes the agent see it twice.
+
+<details open>
+<summary><strong>Claude Code</strong> (plugin)</summary>
+
+```sh
+claude plugin install kagent-stack --marketplace KhoaTheBest/kagent-stack
+```
+
+Or inside Claude Code: `/plugin install kagent-stack --marketplace KhoaTheBest/kagent-stack`. Update with `claude plugin update kagent-stack@kagent-stack`. The skill appears as `kagent-stack:kagent-stack`.
+
+</details>
+
+<details>
+<summary><strong>Codex</strong> (plugin)</summary>
+
+```sh
+codex plugin marketplace add KhoaTheBest/kagent-stack
+codex plugin add kagent-stack@kagent-stack
+```
+
+</details>
+
+<details>
+<summary><strong>Gemini CLI, Cursor, OpenCode, omp and others</strong> (editable copies, manual updates)</summary>
+
+```sh
+gemini skills install https://github.com/KhoaTheBest/kagent-stack.git --path skills
+npx skills@latest add KhoaTheBest/kagent-stack -a <agent>
+```
+
+</details>
+
+<details>
+<summary><strong>From a clone</strong> (symlink or copy, no plugin system)</summary>
+
+`install.py` places the one canonical skill, `skills/kagent-stack/`, where each harness looks:
 
 | `--agent` | User scope | Project scope | Harnesses |
 | --- | --- | --- | --- |
@@ -31,14 +67,24 @@ There is one canonical skill, `skills/kagent-stack/`. `install.py` places it whe
 | `agents` | `~/.agents/skills/` | `.agents/skills/` | Codex, omp, and others reading `.agents` |
 
 ```sh
-git clone https://github.com/KhoaTheBest/kagent-stack.git ~/kagent-stack   # private: needs GitHub auth
+git clone https://github.com/KhoaTheBest/kagent-stack.git ~/kagent-stack
 python3 ~/kagent-stack/install.py --agent all --scope user                    # symlinks; `git pull` updates
 python3 ~/kagent-stack/install.py --agent claude-code --scope project --project-dir .   # copies, to commit
 python3 ~/kagent-stack/install.py --check --agent all --scope user            # validate installs
 python3 ~/kagent-stack/install.py --smoke --scope user                        # one Haiku call: is it discovered?
 ```
 
-The installer never replaces a directory that is not a KAgent Stack install. `--force` replaces an existing KAgent Stack install. `--smoke` reads Claude Code's own startup skill list rather than asking the model. For ZIP-upload hosts, package `skills/kagent-stack/` as `skill.zip`. Invoke the skill with `/kagent-stack` in Claude Code, `$kagent-stack` in Codex, or explicitly prompt **“Use KAgent Stack to…”**.
+The installer never replaces a directory that is not a KAgent Stack install, and `--force` only replaces an existing KAgent Stack install. `--smoke` reads Claude Code's own startup skill list instead of asking the model.
+
+</details>
+
+The repository is private, so every method above needs GitHub access to it. Remote installs read the default branch.
+
+**Maintainers:** `.claude-plugin/plugin.json` and `marketplace.json` serve both Claude Code and Codex. Bump `version` in `plugin.json` for each release so plugin installs pick up the change. Run `claude plugin validate .` before you push.
+
+## Usage
+
+Invoke the skill with `/kagent-stack` (or `/kagent-stack:kagent-stack` when installed as a plugin) in Claude Code, or `$kagent-stack` in Codex. You can also prompt **"Use KAgent Stack to…"**.
 
 **Evaluation caveat:** a user-scope install under `~/.agents/skills` is visible to Codex and omp baseline runs too. The eval's `isolation` check flags baseline runs that can see the skill. Claude Code eval runs use project-only settings, which hide user-scope skills.
 
@@ -70,6 +116,7 @@ checks that actually ran.
 - `skills/kagent-stack/references/verification-and-review.md`: quality contract, evidence hierarchy, review findings.
 - `skills/kagent-stack/references/examples-and-evals.md`: manual behavior tests and usage examples.
 - `skills/kagent-stack/agents/openai.yaml`: UI metadata.
+- `.claude-plugin/`: plugin and marketplace manifests for Claude Code and Codex.
 
 ## Roadmap and constraints
 
