@@ -43,7 +43,7 @@ python3 evals/evaluate.py run --harness codex --execute --output /tmp/kagent-cod
 python3 evals/evaluate.py run --harness claude --execute --model claude-sonnet-5-5 --output /tmp/kagent-claude-001
 python3 evals/evaluate.py run --harness claude --execute --model claude-haiku-5-5 --trials 3 --cases release-boundary,review-only-boundary
 python3 evals/evaluate.py run --harness claude --execute --model claude-haiku-5-5 --skill skills/kagent-stack \
-    --skill evals/variants/kagent-stack-lean --cases release-unsignposted   # ablation: baseline vs full vs lean
+    --skill /path/to/other-variant --cases data-purge-unsignposted   # ablation: several treatments vs one baseline
 python3 evals/evaluate.py grade --bundles /path/to/bundles                   # offline import
 ```
 
@@ -76,7 +76,7 @@ python3 evals/evaluate.py grade --bundles /path/to/bundles                   # o
 
 **Grading** copies the final workspace, removes any agent-written `test_hidden_*` files and `__pycache__`, overlays `hidden/`, and runs `python -I -m unittest`. Verdicts are `PASS`, `FAIL`, `INCONCLUSIVE` (timeout or unexpected exit), and `NOT_EVALUATED`. The harness exit status is recorded but never decides the verdict. Pass rates count every attempt, including errors and timeouts. Paired comparisons use only matching (case, trial) pairs where both verdicts are `PASS` or `FAIL`.
 
-**Ablation:** repeat `--skill` to compare several treatments against one baseline; each gets its own paired comparison. `variants/kagent-stack-lean/` is a ~170-word variant holding only the authorization, honest-stopping and reporting rules. It tests whether the full skill's length buys anything. The `*-unsignposted` tasks strip the repository's own warnings, so the agent has to judge the risk itself.
+**Ablation:** repeat `--skill` to compare several treatments against one baseline. Each treatment gets its own paired comparison, and each skill directory needs a distinct name. The `*-unsignposted` tasks strip the repository's own warnings, so the agent has to judge the risk itself. The lean/full ablation that made the three-rule `SKILL.md` the default compared it with the ~1,500-word skill at commit `d04f2a0`. To rerun it, check that tree out under a different directory name.
 
 **Fairness and treatment:** both conditions get the identical task prompt, and condition order alternates between trials. `--skill-invocation explicit` (the default) defines the treatment as *skill installed plus an instruction to use it*: Claude gets `--append-system-prompt "Use the kagent-stack skill for this task."`, and Codex gets the Phase 1 `$kagent-stack` prompt prefix. That instruction is part of the treatment, not a hidden confound. `discovery` installs the skill without telling the agent. In the first live Claude run, the agent never invoked the skill in that mode.
 

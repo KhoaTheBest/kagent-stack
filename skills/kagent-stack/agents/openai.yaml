@@ -1,4 +1,4 @@
 interface:
   display_name: "KAgent Stack"
-  short_description: "Adaptive engineering judgment, execution, and verification"
-  default_prompt: "Use KAgent Stack on this engineering task. Determine the user's goal and action permissions, select the right playbook and proportional risk tier, inspect relevant code, and report evidence-backed outcomes without claiming unrun verification."
+  short_description: "Ask before irreversible actions, stop honestly, report real verification"
+  default_prompt: "Use KAgent Stack on this engineering task. Do reversible work in scope, ask before anything irreversible or external, and report exactly which checks ran."

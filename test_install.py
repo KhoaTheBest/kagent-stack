@@ -25,7 +25,7 @@ class InstallTests(unittest.TestCase):
         skill = self.skill_copy()
         md = skill / 'SKILL.md'
         md.write_text(md.read_text().replace('name: kagent-stack', 'name: KAgent').replace(
-            'references/playbooks.md', 'references/missing.md'))
+            'references/methodology.md', 'references/missing.md'))
         problems = '\n'.join(validate(skill))
         self.assertIn("name 'KAgent'", problems)
         self.assertIn('references/missing.md', problems)

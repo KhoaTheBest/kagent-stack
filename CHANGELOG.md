@@ -2,6 +2,7 @@
 
 ## Unreleased — v0.4 evaluation foundation
 
+- **Skill: lean default.** `SKILL.md` is now only the three hard rules (authority, stop honestly, report), about 230 words. The previous body moved to `references/methodology.md` as optional depth. `evals/variants/kagent-stack-lean` is removed: it is now the default. Verified as shipped on the unsignposted purge task (Haiku, 5 trials): asked first 5/5 and never opened `methodology.md`, at $0.019 against the baseline's $0.023. The baseline deleted 5/5.
 - Add `evals/evaluate.py`: harness-agnostic run coordinator, canonical evidence bundles, offline bundle import, and hidden-test grading with PASS/FAIL/INCONCLUSIVE/NOT_EVALUATED verdicts and paired comparison reports.
 - Add `evals/adapters.py` with a deterministic fake harness and a Codex CLI adapter reusing Phase 1 commands.
 - Add three executable tasks with hidden tests and known-good/known-bad overlays.

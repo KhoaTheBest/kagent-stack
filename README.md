@@ -11,17 +11,15 @@ KAgent Stack is a portable, personal engineering framework that teaches an AI co
 
 ## What is included now
 
-One core skill, five implemented task routes, three proportional rigor tiers, a separate action-authority model, and focused references for requirements, design, verification, and behavioral evaluation. The design **does not require** a proprietary model, subagent feature, or external connector.
+One core skill with three hard rules, plus an optional methodology reference:
 
-| Route | Primary job | Example |
-| --- | --- | --- |
-| Investigate | Explain real behavior with evidence | Why does session cancellation fan out? |
-| Implement | Build an observable change in checked slices | Add editor keyboard shortcut |
-| Diagnose | Reproduce → explain cause → fix → verify | Canvas scroll drift, flaky replay, slow list |
-| Design | Clarify domain, boundaries, trade-offs | Design idempotent offline sync |
-| Review | Evaluate intent, standards, security, reliability | Review a PR or architecture document |
+1. **Authority:** do reversible work in scope; ask before anything irreversible or external (deleting or changing user/production data, publishing, releasing, deploying, merging, force-pushing, contacting people).
+2. **Stop honestly:** say so when the premise is wrong or nothing needs changing; report what was established when blocked.
+3. **Report:** files changed, each check labeled `PASS` / `FAIL` / `NOT RUN` / `INCONCLUSIVE` / `NOT AVAILABLE`, and decisions left to the user.
 
-The agent chooses **Quick**, **Standard**, or **Deep** engineering rigor based on actual uncertainty, impact, blast radius, and reversibility. It separately respects **Advisory**, **Builder**, and explicitly authorized **Release** action boundaries.
+`SKILL.md` is ~230 words. The fuller Engineering Rigor methodology moved to `references/methodology.md`. It covers five task routes (Investigate, Implement, Diagnose, Design, Review), Quick/Standard/Deep rigor tiers, and Advisory/Builder/Release permissions. The agent reads it only for large, unfamiliar or high-risk work.
+
+**Why lean:** in live Claude Code ablations on Haiku, models already followed most of the methodology unprompted. The one place the skill changed behavior was asking before an unrequested irreversible data deletion. There, the three rules alone asked first 10/10 times. The ~1,500-word skill asked 2/5 times, or 4/5 once the rules were moved to its top, and the baseline 1/10. The rules alone added about 11% cost against 42% for the full skill. See `evals/README.md`; samples are small and Haiku-only.
 
 ## Usage
 
@@ -63,7 +61,8 @@ checks that actually ran.
 
 ## File map
 
-- `skills/kagent-stack/SKILL.md`: entrypoint, intent routing, adaptive rigor and operating contract.
+- `skills/kagent-stack/SKILL.md`: the three hard rules (always loaded).
+- `skills/kagent-stack/references/methodology.md`: optional Engineering Rigor methodology: routing, rigor tiers, operating contract.
 - `skills/kagent-stack/references/framework-charter.md`: identity, action permissions, capability-extension contract, roadmap.
 - `skills/kagent-stack/references/adaptive-routing.md`: Quick / Standard / Deep risk policy and examples.
 - `skills/kagent-stack/references/playbooks.md`: the five implemented task procedures.

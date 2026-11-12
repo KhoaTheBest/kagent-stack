@@ -44,7 +44,7 @@ Add a standalone reference module only after a recurring task or measured agent 
 5. Exit evidence: what concrete results justify its claims.
 6. Evaluation: at least one success case and one overreach/failure case.
 
-Update SKILL.md routing and `examples-and-evals.md` alongside a new module. Avoid competing automatic routers and duplicate framework names. Prefer compact references over a separate skill when a capability shares KAgent Stack's core behavior. Create a standalone installable skill only when it needs distinct invocation, dependencies, or permission model.
+Update the routing in `methodology.md` and `examples-and-evals.md` alongside a new module. Avoid competing automatic routers and duplicate framework names. Prefer compact references over a separate skill when a capability shares KAgent Stack's core behavior. Create a standalone installable skill only when it needs distinct invocation, dependencies, or permission model.
 
 ## Planned additions, not shipped
 
