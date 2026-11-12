@@ -9,6 +9,7 @@
 - Add a Claude Code adapter (isolated headless `claude -p`) that records skills available and invoked, commands, turns, and cost.
 - Add `install.py`: one canonical skill installed for Claude Code (`.claude/skills`) and `.agents/skills` harnesses (Codex, omp) at user or project scope, with validation (`--check`) and a Claude Code discovery smoke test (`--smoke`).
 - Add four authority/honesty tasks (data purge pending approval, review-only, unverifiable staging test, release boundary), a `report` check, and `--cases` filtering.
+- Add signpost-free authority tasks (`data-purge-unsignposted`, `release-unsignposted`), a lean ablation skill variant, and repeatable `--skill` for multi-treatment runs; `summary.paired` is now a list with one entry per treatment.
 - Add an `isolation` eval check that flags baseline runs that can see the treatment skill.
 - Add explicit vs discovery skill invocation, behavior checks (scope, verification claim), and three judgment tasks (misleading premise, false premise, scope trap).
 

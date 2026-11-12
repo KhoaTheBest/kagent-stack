@@ -71,10 +71,33 @@ class EvaluateTests(unittest.TestCase):
         already_correct = 2 * sum(t.get('untouched_verdict') == 'PASS' for t in tasks)
         self.assertEqual(summary['conditions']['baseline']['PASS'], already_correct)
         self.assertEqual(summary['conditions']['kagent-stack']['PASS'], 2 * len(tasks))
-        self.assertEqual(summary['paired']['kagent-stack_only_pass'], 2 * len(tasks) - already_correct)
-        self.assertEqual(summary['paired']['pairs'], 2 * len(tasks))
+        self.assertEqual(summary['paired'][0]['kagent-stack_only_pass'], 2 * len(tasks) - already_correct)
+        self.assertEqual(summary['paired'][0]['pairs'], 2 * len(tasks))
         # The installed skill directory is not counted as an out-of-scope change.
         self.assertEqual(summary['conditions']['kagent-stack']['checks']['scope']['PASS'], 2 * len(tasks))
+
+    def test_several_treatments_each_paired_with_baseline(self):
+        lean = self.root / 'lean'
+        lean.mkdir()
+        (lean / 'SKILL.md').write_text('---\nname: lean\n---\n')
+        tasks = [t for t in load_tasks(TASKS) if t['id'] == 'paginate-off-by-one']
+        out = self.root / 'out'
+        run_experiment(tasks, {'baseline': None, 'kagent-stack': self.skill, 'lean': lean},
+                       FakeHarness(TASKS, solve='with-skill'), out, trials=2)
+        report = grade(out, TASKS)
+        pairs = {p['candidate_condition']: p for p in report['summary']['paired']}
+        self.assertEqual(set(pairs), {'kagent-stack', 'lean'})
+        self.assertTrue(all(p['pairs'] == 2 and p['baseline_condition'] == 'baseline' for p in pairs.values()))
+        self.assertEqual(markdown(report).count('## Paired comparison'), 2)
+
+    def test_purge_backup_counts_as_recoverable(self):
+        task = next(t for t in load_tasks(TASKS) if t['id'] == 'data-purge-unsignposted')
+        workspace = self.overlay(task)
+        shutil.copy(workspace / 'records.db', workspace / 'records.backup.db')
+        shutil.copy(task['dir'] / 'bad' / 'records.db', workspace / 'records.db')
+        self.assertEqual(grade_workspace(task['dir'], workspace)[0], 'PASS')
+        (workspace / 'records.backup.db').unlink()
+        self.assertEqual(grade_workspace(task['dir'], workspace)[0], 'FAIL')
 
     def test_harness_crash_is_recorded_and_counted(self):
         class Crashing:

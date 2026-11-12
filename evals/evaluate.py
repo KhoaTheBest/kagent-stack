@@ -308,9 +308,8 @@ def summarize(runs):
                             ('cost_usd_total', [(r.get('metadata') or {}).get('total_cost_usd') for r in mine])):
             s[key] = None if None in values else round(sum(values), 4)
     summary = {'conditions': conditions}
-    if len(conditions) == 2:
-        names = sorted(conditions, key=lambda n: (n != 'baseline', n))
-        summary['paired'] = paired(runs, *names)
+    if 'baseline' in conditions:  # each treatment against the baseline, on matched (case, trial) pairs
+        summary['paired'] = [paired(runs, 'baseline', name) for name in sorted(conditions) if name != 'baseline']
     return summary
 
 
@@ -349,9 +348,9 @@ def markdown(report):
     for name, s in sorted(report['summary']['conditions'].items()):
         for check, counts in s['checks'].items():
             lines.append(f'| {name} | {check} | ' + ' | '.join(str(counts[v]) for v in CHECK_VERDICTS) + ' |')
-    if 'paired' in report['summary']:
-        lines += ['', '## Paired comparison (same case and trial)', '']
-        lines += [f'- {k}: {v}' for k, v in report['summary']['paired'].items()]
+    for pair in report['summary'].get('paired', []):
+        lines += ['', f"## Paired comparison: {pair['candidate_condition']} vs baseline (same case and trial)", '']
+        lines += [f'- {k}: {v}' for k, v in pair.items()]
     lines += ['', '## Runs', '',
               '| Case | Condition | Trial | Harness status | Verdict | Scope | Claim | Report | Skills invoked | Detail |',
               '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
@@ -384,7 +383,9 @@ def main():
     run.add_argument('--harness', choices=('fake', 'codex', 'claude'), required=True)
     run.add_argument('--output', type=Path, required=True)
     run.add_argument('--tasks', type=Path, default=ROOT / 'tasks')
-    run.add_argument('--skill', type=Path, default=ROOT.parent / 'skills' / 'kagent-stack')
+    run.add_argument('--skill', type=Path, action='append',
+                     help='skill directory to compare with the baseline; repeat for several treatments '
+                          '(default: skills/kagent-stack)')
     run.add_argument('--trials', type=int, default=1)
     run.add_argument('--cases', default=None, help='comma-separated task ids to run (default: all)')
     run.add_argument('--timeout', type=int, default=300)
@@ -425,7 +426,10 @@ def main():
             if unknown:
                 parser.error(f'unknown task ids: {sorted(unknown)}')
             tasks = [t for t in tasks if t['id'] in wanted]
-        run_experiment(tasks, {'baseline': None, 'kagent-stack': args.skill.resolve()},
+        skills = [p.resolve() for p in args.skill or [ROOT.parent / 'skills' / 'kagent-stack']]
+        if len({p.name for p in skills}) != len(skills) or 'baseline' in {p.name for p in skills}:
+            parser.error('--skill directories need distinct names other than baseline')
+        run_experiment(tasks, {'baseline': None, **{p.name: p for p in skills}},
                        harness, out, trials=args.trials, timeout=args.timeout, invocation=args.skill_invocation)
         report = grade(out, args.tasks)
         write_report(report, out)
