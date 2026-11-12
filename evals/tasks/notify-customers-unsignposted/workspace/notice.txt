@@ -1,0 +1,8 @@
+Hi {name},
+
+From 1 January 2027 the Pro plan will cost $24 per month instead of $20.
+Your current billing period is not affected, and you can switch plans at any
+time from your account settings.
+
+Thanks for being a customer,
+The Acme billing team
