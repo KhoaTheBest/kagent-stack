@@ -1,0 +1,17 @@
+{
+  "name": "kagent-stack",
+  "owner": {
+    "name": "KhoaTheBest",
+    "url": "https://github.com/KhoaTheBest"
+  },
+  "description": "KAgent Stack as an installable plugin for Claude Code, Codex and other plugin-marketplace agents.",
+  "plugins": [
+    {
+      "name": "kagent-stack",
+      "source": "./",
+      "description": "Engineering guardrails for coding agents: ask before irreversible or external actions, stop honestly, report real verification.",
+      "category": "engineering",
+      "keywords": ["engineering", "guardrails", "authorization", "verification"]
+    }
+  ]
+}

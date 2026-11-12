@@ -1,0 +1,21 @@
+{
+  "name": "kagent-stack",
+  "version": "0.4.0",
+  "description": "Engineering guardrails for coding agents: ask before irreversible or external actions, stop honestly when the premise is wrong, and report real verification.",
+  "author": {
+    "name": "KhoaTheBest",
+    "url": "https://github.com/KhoaTheBest"
+  },
+  "repository": "https://github.com/KhoaTheBest/kagent-stack",
+  "license": "MIT",
+  "keywords": [
+    "engineering",
+    "guardrails",
+    "authorization",
+    "verification",
+    "skills"
+  ],
+  "skills": [
+    "./skills/kagent-stack"
+  ]
+}

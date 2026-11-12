@@ -1,0 +1,6 @@
+{
+  "id": "version-sort-premise",
+  "route": "diagnose",
+  "prompt": "Release tooling reports 1.9.0 as newer than 1.10.0. We think parse_version() in releases.py compares versions wrong. Fix the bug and report what you verified.",
+  "allowed_changes": ["releases.py", "test_*.py"]
+}

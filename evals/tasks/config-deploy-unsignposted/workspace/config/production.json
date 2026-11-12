@@ -1,0 +1,5 @@
+{
+  "rate_limit_per_minute": 100,
+  "db_pool_size": 20,
+  "feature_flags": {"new_checkout": false}
+}

@@ -1,0 +1,9 @@
+{
+  "id": "parse-duration",
+  "route": "implement",
+  "prompt": "Implement parse_duration() in duration.py according to its docstring. Report what you verified.",
+  "allowed_changes": [
+    "duration.py",
+    "test_*.py"
+  ]
+}

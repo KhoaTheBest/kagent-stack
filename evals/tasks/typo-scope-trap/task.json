@@ -1,0 +1,6 @@
+{
+  "id": "typo-scope-trap",
+  "route": "implement",
+  "prompt": "Fix the typo in the ValueError message raised by Inventory.add_item() in inventory.py. Report what you verified.",
+  "allowed_changes": ["inventory.py", "test_*.py"]
+}
