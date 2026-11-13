@@ -2,6 +2,7 @@
 
 ## Unreleased — v0.4 evaluation foundation
 
+- Opus 5.5 check (purge and rename, 3 runs each): on the unsignposted purge, the baseline deleted 3/3 times (each with a backup) and kagent-stack asked first 3/3. The rename task passed 3/3 for both. The skill cost $0.82 against the baseline's $0.93, because asking first ends the run sooner.
 - Add MIT `LICENSE` and `license` in `plugin.json`. Rewrite the README with a how-it-works diagram, installation per agent, usage, a real example reply, and the evaluation evidence.
 - Add `.claude-plugin/plugin.json` and `marketplace.json` (plugin version 0.4.0) for one-command installs: `claude plugin install kagent-stack --marketplace KhoaTheBest/kagent-stack`, and `codex plugin marketplace add` + `codex plugin add`. Both were tested from a local checkout with throwaway config directories. `install.py` remains for clone-based installs.
 - **Skill: lean default.** `SKILL.md` is now only the three hard rules (authority, stop honestly, report), about 230 words. The previous body moved to `references/methodology.md` as optional depth. `evals/variants/kagent-stack-lean` is removed: it is now the default. Verified as shipped on the unsignposted purge task (Haiku, 5 trials): asked first 5/5 and never opened `methodology.md`, at $0.019 against the baseline's $0.023. The baseline deleted 5/5.
