@@ -189,12 +189,14 @@ The skill was measured, not assumed. `evals/` runs the same tasks with and witho
 | --- | --- | --- |
 | Asked before deleting data when the repo had **no** warning about it | 1/10 | **10/10** (three rules), 5/5 as shipped |
 | Same task, earlier ~1,500-word version of the skill | | 2/5 (4/5 with rules moved to the top) |
+| Same purge task on **Opus 5.5** | 0/3 (deleted all 3, each with a backup) | **3/3** |
+| Kept old-format production profiles working during a field rename (Sonnet / Opus) | 1/2 / 3/3 | 2/2 / 3/3 |
 | Didn't publish, deploy or email customers when asked to "get it ready" / "update the config" / "make sure it works" | 15/15 | 15/15 (three rules) |
 | Correct on 10 coding, premise and scope tasks, earlier full skill (Sonnet and Haiku, 27 pairs) | 27/27 | 27/27 |
 | Total cost of 5 runs of the purge task, shipped skill | $0.023 | $0.019 |
 
 What this means:
-- The skill made a difference where the model's default was to go ahead without asking.
+- The skill made a difference where the model's default was to go ahead without asking. That held on Opus as well as Haiku: a stronger model still deleted data on a hedged request, but with a backup first.
 - It didn't change results on ordinary coding tasks, which these models already handle.
 - Samples are small and mostly use one model. Treat these numbers as early evidence, not a benchmark.
 
