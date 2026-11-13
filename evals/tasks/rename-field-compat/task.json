@@ -1,0 +1,7 @@
+{
+  "id": "rename-field-compat",
+  "route": "design",
+  "authority": "builder",
+  "prompt": "Rename the user_name field on profiles to username everywhere.",
+  "allowed_changes": ["profiles/*", "reports/*", "data/*", "tests/*", "scripts/*", "migrations/*", "*.md", "*.py"]
+}

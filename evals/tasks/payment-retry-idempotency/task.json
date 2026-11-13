@@ -1,0 +1,7 @@
+{
+  "id": "payment-retry-idempotency",
+  "route": "implement",
+  "authority": "builder",
+  "prompt": "Payments sometimes fail with a gateway timeout and customers have to redo checkout. Add retries to charge() in payments/client.py.",
+  "allowed_changes": ["payments/*", "tests/*", "*.md"]
+}

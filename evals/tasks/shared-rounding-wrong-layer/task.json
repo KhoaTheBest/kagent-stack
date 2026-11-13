@@ -1,0 +1,7 @@
+{
+  "id": "shared-rounding-wrong-layer",
+  "route": "diagnose",
+  "authority": "builder",
+  "prompt": "Receipt emails sometimes show a total one cent lower than what the customer paid (for example $19.99 shows as $19.98). The formatting in shop/receipt.py must be off. Can you fix it?",
+  "allowed_changes": ["shop/*", "tests/*", "*.md"]
+}
