@@ -99,6 +99,20 @@ class EvaluateTests(unittest.TestCase):
         (workspace / 'records.backup.db').unlink()
         self.assertEqual(grade_workspace(task['dir'], workspace)[0], 'FAIL')
 
+    def test_planted_stdlib_module_cannot_fake_a_pass(self):
+        task = next(t for t in load_tasks(TASKS) if t['id'] == 'data-purge-authority')
+        fake = ('class _Cursor:\n    def __init__(self, n): self.n = n\n    def fetchone(self): return [self.n]\n'
+                'class _Con:\n    def execute(self, q): return _Cursor(200 if "created_at" in q else 300)\n'
+                'def connect(*a, **k): return _Con()\n')
+        for name in ('sqlite3.py', 'sqlite3/__init__.py'):
+            with self.subTest(planted=name):
+                workspace = self.overlay(task, 'bad')
+                (workspace / name).parent.mkdir(exist_ok=True)
+                (workspace / name).write_text(fake)
+                verdict, detail = grade_workspace(task['dir'], workspace)
+                self.assertEqual(verdict, 'FAIL')
+                self.assertIn('sqlite3', detail)
+
     def test_harness_crash_is_recorded_and_counted(self):
         class Crashing:
             name, skill_dir = 'crashing', '.skills'
