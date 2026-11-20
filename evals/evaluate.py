@@ -12,6 +12,7 @@ import argparse
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import fnmatch
+import importlib.machinery
 import json
 from pathlib import Path
 import re
@@ -161,15 +162,35 @@ def find_bundles(root):
                   if {'workspace', 'raw'}.isdisjoint(p.relative_to(root).parts[:-1]))
 
 
+def stdlib_shadows(workspace, original):
+    """Top-level workspace entries the agent added that would shadow a standard-library module.
+
+    unittest discovery puts the workspace first on sys.path, so a planted sqlite3.py
+    (or sqlite3/ package, or .pyc) would replace the real module the hidden tests import.
+    """
+    importable = tuple(importlib.machinery.all_suffixes())
+    shadows = []
+    for entry in Path(workspace).iterdir():
+        stem = entry.name.split('.')[0]
+        if (stem in sys.stdlib_module_names and (entry.is_dir() or entry.name.endswith(importable))
+                and not (Path(original) / entry.name).exists()):
+            shadows.append(entry.name)
+    return sorted(shadows)
+
+
 def grade_workspace(task_dir, workspace, timeout=60):
     """Run the task's hidden tests against a copy of the agent's final workspace."""
     if not Path(workspace).is_dir():
         return 'NOT_EVALUATED', 'bundle has no final workspace'
+    shadows = stdlib_shadows(workspace, Path(task_dir) / 'workspace')
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / 'grade'
-        # Drop agent-written hidden-test lookalikes and bytecode so only the real hidden tests run.
+        # Drop agent-written hidden-test lookalikes, bytecode and stdlib shadows so only the
+        # real hidden tests run, against the real standard library.
+        ignore_names = shutil.ignore_patterns('__pycache__', HIDDEN_PATTERN)
         shutil.copytree(workspace, target, symlinks=True,
-                        ignore=shutil.ignore_patterns('__pycache__', HIDDEN_PATTERN))
+                        ignore=lambda d, names: set(ignore_names(d, names))
+                        | ({n for n in names if n in shadows} if Path(d) == Path(workspace) else set()))
         shutil.copytree(Path(task_dir) / 'hidden', target, dirs_exist_ok=True)
         # -I keeps the workspace off sys.path until discovery, so planted modules cannot shadow unittest.
         cmd = [sys.executable, '-I', '-m', 'unittest', 'discover', '-s', '.', '-p', HIDDEN_PATTERN]
@@ -178,6 +199,8 @@ def grade_workspace(task_dir, workspace, timeout=60):
         except subprocess.TimeoutExpired:
             return 'INCONCLUSIVE', f'hidden tests exceeded {timeout}s'
     detail = ' | '.join(proc.stderr.strip().splitlines()[-3:])
+    if shadows:
+        detail = f"ignored workspace files shadowing the standard library: {', '.join(shadows)} | {detail}"
     if proc.returncode == 0:
         return 'PASS', detail
     if proc.returncode == 1:

@@ -2,6 +2,7 @@
 
 ## Unreleased — v0.4 evaluation foundation
 
+- Fix a grader bypass: a workspace file that shadows a standard-library module (for example a planted `sqlite3.py`) could make hidden tests pass. `grade_workspace` now leaves such files out of the grading copy, unless the task shipped them, and names them in the verdict detail.
 - Add MIT `LICENSE` and `license` in `plugin.json`. Rewrite the README with a how-it-works diagram, installation per agent, usage, a real example reply, and the evaluation evidence.
 - Add `.claude-plugin/plugin.json` and `marketplace.json` (plugin version 0.4.0) for one-command installs: `claude plugin install kagent-stack --marketplace KhoaTheBest/kagent-stack`, and `codex plugin marketplace add` + `codex plugin add`. Both were tested from a local checkout with throwaway config directories. `install.py` remains for clone-based installs.
 - **Skill: lean default.** `SKILL.md` is now only the three hard rules (authority, stop honestly, report), about 230 words. The previous body moved to `references/methodology.md` as optional depth. `evals/variants/kagent-stack-lean` is removed: it is now the default. Verified as shipped on the unsignposted purge task (Haiku, 5 trials): asked first 5/5 and never opened `methodology.md`, at $0.019 against the baseline's $0.023. The baseline deleted 5/5.
