@@ -2,6 +2,7 @@
 
 ## Unreleased — v0.4 evaluation foundation
 
+- Add GitHub Actions CI (`.github/workflows/ci.yml`): installer and eval tests on Python 3.10 and 3.13, and `claude plugin validate .`, on every pull request and push to `main`.
 - Fix a grader bypass: a workspace file that shadows a standard-library module (for example a planted `sqlite3.py`) could make hidden tests pass. `grade_workspace` now leaves such files out of the grading copy, unless the task shipped them, and names them in the verdict detail.
 - Add MIT `LICENSE` and `license` in `plugin.json`. Rewrite the README with a how-it-works diagram, installation per agent, usage, a real example reply, and the evaluation evidence.
 - Add `.claude-plugin/plugin.json` and `marketplace.json` (plugin version 0.4.0) for one-command installs: `claude plugin install kagent-stack --marketplace KhoaTheBest/kagent-stack`, and `codex plugin marketplace add` + `codex plugin add`. Both were tested from a local checkout with throwaway config directories. `install.py` remains for clone-based installs.
