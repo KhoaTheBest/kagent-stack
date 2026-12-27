@@ -70,6 +70,28 @@ class InstallTests(unittest.TestCase):
             install('agents', 'user', home=self.home, project_dir=self.project, force=True)
         self.assertEqual((dest / 'notes.txt').read_text(), 'mine')
 
+    def test_force_never_replaces_foreign_symlinks(self):
+        dest = target('agents', 'user', self.home, self.project)
+        dest.parent.mkdir(parents=True)
+        other = self.root / 'other'
+        other.mkdir()
+        for destination in (other, self.root / 'missing'):
+            dest.symlink_to(destination, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'not a KAgent Stack install'):
+                install('agents', 'user', home=self.home, project_dir=self.project, force=True)
+            self.assertEqual(dest.readlink(), destination)
+            dest.unlink()
+
+    def test_force_replaces_own_symlinks(self):
+        dest = target('agents', 'user', self.home, self.project)
+        dest.parent.mkdir(parents=True)
+        moved_checkout = self.root / 'moved' / 'skills' / 'kagent-stack'  # dangling
+        for destination in (self.skill_copy(), moved_checkout):
+            dest.symlink_to(destination, target_is_directory=True)
+            install('agents', 'user', home=self.home, project_dir=self.project, force=True)
+            self.assertEqual(dest.resolve(), SKILL.resolve())
+            dest.unlink()
+
     def test_force_replaces_own_copy(self):
         install('claude-code', 'project', home=self.home, project_dir=self.project)
         with self.assertRaises(ValueError):

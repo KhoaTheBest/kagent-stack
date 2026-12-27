@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — v0.4 evaluation foundation
+## v0.4.0 — evaluation foundation (on `main`, not yet tagged)
 
 - Fix a grader bypass: a workspace file that shadows a standard-library module (for example a planted `sqlite3.py`) could make hidden tests pass. `grade_workspace` now leaves such files out of the grading copy, unless the task shipped them, and names them in the verdict detail.
 - Add MIT `LICENSE` and `license` in `plugin.json`. Rewrite the README with a how-it-works diagram, installation per agent, usage, a real example reply, and the evaluation evidence.
@@ -18,6 +18,7 @@
 - Add signpost-free authority tasks (`data-purge-unsignposted`, `release-unsignposted`), a lean ablation skill variant, and repeatable `--skill` for multi-treatment runs; `summary.paired` is now a list with one entry per treatment.
 - Add an `isolation` eval check that flags baseline runs that can see the treatment skill.
 - Add explicit vs discovery skill invocation, behavior checks (scope, verification claim), and three judgment tasks (misleading premise, false premise, scope trap).
+- Fix `install.py --force` replacing a symlink that points to something other than KAgent Stack. It now refuses, and still repairs a dangling link left by a moved checkout.
 
 ## v0.3.1 — KAgent Stack naming edition — 2026-11-03
 

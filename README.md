@@ -108,11 +108,11 @@ python3 ~/kagent-stack/install.py --check --agent all --scope user            # 
 python3 ~/kagent-stack/install.py --smoke --scope user                        # one Haiku call: is it discovered?
 ```
 
-The installer never replaces a directory that isn't a KAgent Stack install, and `--force` only replaces an existing KAgent Stack install. Python 3.10+, standard library only.
+The installer never replaces a directory or symlink that isn't a KAgent Stack install, and `--force` only replaces an existing KAgent Stack install. Python 3.10+, standard library only.
 
 </details>
 
-> While the repository is private, every method needs GitHub access to it. Remote installs read the default branch.
+> Remote installs read the default branch.
 
 ## Usage
 
