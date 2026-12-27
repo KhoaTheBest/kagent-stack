@@ -80,8 +80,9 @@ def target(agent, scope, home, project_dir):
 
 def is_ours(dest):
     """True when dest is a KAgent Stack install we may replace."""
-    if dest.is_symlink():
-        return True
+    if dest.is_symlink() and not dest.exists():
+        # Dangling link: a moved or deleted checkout leaves only its path to go by.
+        return dest.readlink().parts[-2:] == SKILL.parts[-2:]
     skill_md = dest / 'SKILL.md'
     return skill_md.is_file() and (frontmatter(skill_md)[0] or {}).get('name') == SKILL.name
 
